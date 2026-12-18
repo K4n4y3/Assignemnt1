@@ -1,0 +1,6 @@
+# raw dataset (download with torchvision) and its 32x32 cache
+data/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+figures/
