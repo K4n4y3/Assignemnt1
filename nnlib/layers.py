@@ -107,8 +107,17 @@ class BatchNorm1d(Layer):
     def backward(self, d_out):
         self.gamma.grad += (d_out * self.xhat).sum(axis=0)
         self.beta.grad += d_out.sum(axis=0)
-        # gradient w.r.t. the input
-        return d_out * self.gamma.value * self.inv_std
+        dxhat = d_out * self.gamma.value
+        if not self.training:
+            return dxhat * self.inv_std
+        n = d_out.shape[0]
+        # x enters through xhat directly and through the batch mean and
+        # variance; the last two terms are their contributions.
+        return (self.inv_std / n) * (
+            n * dxhat
+            - dxhat.sum(axis=0)
+            - self.xhat * (dxhat * self.xhat).sum(axis=0)
+        )
 
     def params(self):
         return {"gamma": self.gamma, "beta": self.beta}
