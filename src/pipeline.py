@@ -57,8 +57,56 @@ def stage_b2():
     return cached("b2_cnn", run)
 
 
+# ------------------------------------------------------------------ B3 ----
+B3_BASE = dict(widths=[32, 64, 128], convs=1, fc=256, drop=0.5, bn=False, augment=False,
+               epochs=10, batch=128, lr=1e-3, wd=5e-4, ls=0.0)
+
+
+def b3_experiments():
+    """Each experiment changes one thing relative to the previous one."""
+    e = []
+    c = copy.deepcopy(B3_BASE)
+    e.append(("E1", "baseline: 3 conv blocks, no BN, no augmentation", copy.deepcopy(c)))
+    c.update(bn=True, lr=2e-3)
+    e.append(("E2", "+ BatchNorm (lr 1e-3 -> 2e-3)", copy.deepcopy(c)))
+    c.update(augment=True, epochs=15)
+    e.append(("E3", "+ augmentation (affine + brightness/contrast), 15 epochs", copy.deepcopy(c)))
+    c.update(convs=2)
+    e.append(("E4", "+ 2 convs per block (deeper)", copy.deepcopy(c)))
+    c.update(ls=0.1, epochs=25)
+    e.append(("E5", "+ label smoothing 0.1, 25 epochs", copy.deepcopy(c)))
+    return e
+
+
+def stage_b3_experiments():
+    from . import b3
+    out = {}
+    for name, change, cfg in b3_experiments():
+        out[name] = cached(f"b3_{name}", lambda: b3.run_experiment(name, change, cfg))
+    return out
+
+
+def stage_b3_final(exps):
+    """Best configuration by validation accuracy, retrained on the whole
+    training set (train + validation tracks), evaluated once on test."""
+    from . import b3
+    best = max(exps, key=lambda k: exps[k]["hist"]["val_acc"][-1])
+    cfg = exps[best]["cfg"]
+
+    def run():
+        res = b3.run_experiment(f"FINAL({best})", f"config of {best} retrained on all 26,640 images",
+                                cfg, full_train=True)
+        res["test"] = b3.test_predictions(res)
+        res["selected"] = best
+        return res
+
+    return cached("b3_final", run)
+
+
 def run_all():
     stage_split_gap()
     stage_b1_overfit()
     stage_b1()
+    exps = stage_b3_experiments()
+    stage_b3_final(exps)
     stage_b2()
