@@ -103,10 +103,40 @@ def stage_b3_final(exps):
     return cached("b3_final", run)
 
 
+def stage_b3_imbalance(exps):
+    """Same configuration as the best experiment, trained on the same
+    training part, with an inverse-frequency class-weighted loss."""
+    from . import b3
+    best = max(exps, key=lambda k: exps[k]["hist"]["val_acc"][-1])
+    cfg = exps[best]["cfg"]
+
+    def run():
+        d = get_data()
+        y_tr = d["y_train"][~d["val_mask"]]
+        w = b3.inverse_frequency_weights(y_tr)
+        res = b3.run_experiment(f"{best}+class-weights", "inverse-frequency class-weighted loss",
+                                cfg, task="B3.3", class_weights=w)
+        res["weights"] = w
+        res["test"] = b3.test_predictions(res, task="B3.3")
+        base_test = b3.test_predictions(exps[best], task="B3.3", tag="[unweighted, test]")
+        return dict(weighted=res, unweighted_test=base_test, best=best,
+                    val_weighted=b3.val_predictions(res), val_unweighted=b3.val_predictions(exps[best]))
+
+    return cached("b3_imbalance", run)
+
+
+# ------------------------------------------------------------------ B4 ----
+def stage_b4():
+    from . import b4
+    return {name: cached(f"b4_{name}", lambda: b4.train_arch(name)) for name in b4.ARCHS}
+
+
 def run_all():
     stage_split_gap()
     stage_b1_overfit()
     stage_b1()
+    stage_b4()
     exps = stage_b3_experiments()
     stage_b3_final(exps)
+    stage_b3_imbalance(exps)
     stage_b2()
