@@ -41,7 +41,24 @@ def stage_b1():
     return cached("b1_mlp", run)
 
 
+# ------------------------------------------------------------------ B2 ----
+B2_CONFIG = dict(widths=[32, 64, 128], fc=256, p=0.3, reg=5e-5, lr=2e-3, epochs=12, batch=128,
+                 augment=True)
+
+
+def stage_b2():
+    from . import b2
+
+    def run():
+        res = b2.train_cnn("numpy-cnn 3xconv-bn", B2_CONFIG)
+        res["test"] = b2.evaluate_test(res)
+        return res
+
+    return cached("b2_cnn", run)
+
+
 def run_all():
     stage_split_gap()
     stage_b1_overfit()
     stage_b1()
+    stage_b2()

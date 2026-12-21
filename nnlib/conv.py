@@ -20,14 +20,14 @@ def im2col(x, k, stride):
 
 def col2im(dcols, x_shape, k, stride, ho, wo):
     """Adjoint of im2col: scatter-add the column gradients back to the image.
-    The loop runs over the k*k kernel offsets only; each iteration writes a
-    whole strided slice."""
+    The loop runs over the k*k kernel offsets only; each iteration adds a
+    whole strided slice, so overlapping windows accumulate."""
     n, c, h, w = x_shape
     d = dcols.reshape(n, ho, wo, c, k, k).transpose(0, 3, 4, 5, 1, 2)  # n c ki kj ho wo
     dx = np.zeros(x_shape, dtype=dcols.dtype)
     for i in range(k):
         for j in range(k):
-            dx[:, :, i:i + stride * ho:stride, j:j + stride * wo:stride] = d[:, :, i, j]
+            dx[:, :, i:i + stride * ho:stride, j:j + stride * wo:stride] += d[:, :, i, j]
     return dx
 
 
